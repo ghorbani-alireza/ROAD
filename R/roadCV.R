@@ -88,8 +88,8 @@ roadCV <- function(x, y, fit, nfold = 5, tracking = 0) {
     x1Tnorm = sqrt(colSums(x1T^2))
     x2Tnorm = sqrt(colSums(x2T^2))
     
-    x1TnormMat = matrix(rep(x1Tnorm, n1test),nc=n1test)
-    x2TnormMat = matrix(rep(x2Tnorm, n2test),nc=n2test)
+    x1TnormMat = matrix(rep(x1Tnorm, n1test),ncol=n1test)
+    x2TnormMat = matrix(rep(x2Tnorm, n2test),ncol=n2test)
     
     dist1 = (x1test-matrix(rep(mua, n1test),n1test,byrow=T))%*%wPath
     dist2 = -(x2test-matrix(rep(mua, n2test),n2test,byrow=T))%*%wPath
