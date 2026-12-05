@@ -1,3 +1,9 @@
 ^ROAD\.Rproj$
 ^\.Rproj\.user$
+^road$
+^tests$
+^pyproject\.toml$
+^private$
+^.*\.zip$
+
 

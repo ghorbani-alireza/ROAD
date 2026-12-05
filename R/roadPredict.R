@@ -19,19 +19,9 @@ roadPredict <- function(xtest, fit, fitCV) {
     xtest <- xtest[, fit$para$sInd]
   }
   
-  # Debugging: Print dimensions and values
-  cat("Dimensions of xtest:", dim(xtest), "\n")
-  cat("Dimensions of w:", length(w), "\n")
-  cat("Dimensions of mua:", length(mua), "\n")
-  cat("Dimensions of wPath:", dim(wPath), "\n")
-  
   # Calculate predictions
   class <- (xtest - matrix(rep(mua, ntest), ntest, byrow = TRUE)) %*% w > 0
   classAll <- (xtest - matrix(rep(mua, ntest), ntest, byrow = TRUE)) %*% wPath > 0
-  
-  # Debugging: Print predictions
-  cat("Class predictions:", head(class), "\n")
-  cat("ClassAll predictions:", head(classAll), "\n")
-  
+
   return(list(class = class, classAll = classAll))
 }

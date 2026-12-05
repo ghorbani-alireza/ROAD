@@ -18,13 +18,17 @@ road <- function(x, y, dRoad = 0, sRoad = 0, para = NULL) {
   ######    K: number of lambdas on the log-scale
   ######    epsilon: lamMin=lamMax*epsilon
   
+  defaults <- list(
+    alpha = 0, iterMax = 100, epsCon = 1e-2, epsilon = 1e-3,
+    K = 100, gamma = 10
+  )
   if (is.null(para)) {
-    para$alpha=0
-    para$iterMax=100
-    para$epsCon=1e-2
-    para$epsilon=1e-3
-    para$K=100
-    para$gamma=10
+    para <- list()
+  }
+  for (nm in names(defaults)) {
+    if (is.null(para[[nm]])) {
+      para[[nm]] <- defaults[[nm]]
+    }
   }
   
   
@@ -117,6 +121,9 @@ road <- function(x, y, dRoad = 0, sRoad = 0, para = NULL) {
   }
   
   lamMax = max(abs(gamma*mud))*(1-epsilon)
+  if (!is.finite(lamMax) || lamMax <= 0) {
+    lamMax <- .Machine$double.eps
+  }
   lamMin = lamMax*epsilon
   lamList =logspace(log10(lamMax),log10(lamMin),n=K)
   
