@@ -7,11 +7,15 @@ dist/
 .venv/
 .pytest_cache/
 .ruff_cache/
+tests/
+test/
 
 # R
 .Rproj.user/
 *.tar.gz
 *.Rcheck/
+tests/
+test/
 
 # Archives are kept locally only; they are not distributed.
 private/
