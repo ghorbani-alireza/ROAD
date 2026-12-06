@@ -7,7 +7,7 @@ name = "road-classifier"
 version = "0.1.0"
 description = "Regularized Optimal Affine Discriminant for high-dimensional classification"
 readme = "README.md"
-authors = [{name = "Alireza Ghorbani", email = "alireza.ghorbani@lmu.de"}]
+authors = [{name = "Alireza Ghorbani", email = "ghorbanialireza@outlook.com"}]
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
@@ -17,6 +17,3 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["road"]
-
-[dependency-groups]
-dev = ["pytest>=8"]

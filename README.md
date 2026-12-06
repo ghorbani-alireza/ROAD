@@ -5,7 +5,7 @@ high-dimensional binary classification. This repository provides independent
 **R** and **Python** implementations.
 
 > This is a recreation of the method introduced by Fan, Feng, and Tong based on
-> the algorithm. It is not the authors' original MATLAB code and is not
+> the algorithm. It is not the authors' original code and is not
 > affiliated with the original authors.
 
 **Reference:** Fan, J., Feng, Y., & Tong, X. (2012). *A ROAD to Classification
@@ -25,12 +25,6 @@ devtools::install_github("ghorbani-alireza/ROAD")
 
 ```bash
 pip install "git+https://github.com/ghorbani-alireza/ROAD.git"
-```
-
-With `uv`:
-
-```bash
-uv add "road-classifier @ git+https://github.com/ghorbani-alireza/ROAD.git"
 ```
 
 ## R usage
