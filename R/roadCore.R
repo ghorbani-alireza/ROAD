@@ -1,72 +1,93 @@
-#' Core ROAD Optimization Algorithm
+#' Core ROAD Coordinate-Descent Solver
 #'
-#' This function implements the core optimization algorithm for the ROAD method.
+#' Fit the ROAD weight path by coordinate descent.  The objective is
+#' \deqn{0.5 w' \Sigma w + \lambda ||w||_1 + 0.5 \gamma (Aw - b)'(Aw - b),}
+#' solved along a decreasing penalty path with warm starts.
 #'
-#' @param A A numeric vector representing the mean difference (mud).
-#' @param b A numeric scalar (default: 1).
-#' @param Sigma A numeric matrix representing the pooled covariance matrix.
-#' @param lamList A numeric vector of regularization parameters (lambda values).
-#' @param para A list of parameters for the algorithm.
-#' @return A list containing:
-#'   \item{wPath}{A matrix of solution paths for the weights.}
-#'   \item{num}{A vector of the number of non-zero weights for each lambda.}
+#' @param A Numeric vector of mean half-differences (\code{mud}).
+#' @param b Numeric scalar; the target of the augmented term (usually 1).
+#' @param Sigma Numeric pooled covariance matrix.
+#' @param lamList Numeric vector of penalties in decreasing order.
+#' @param para Parameter list with \code{gamma}, \code{iterMax}, \code{epsCon},
+#'   and optionally \code{outerMax}.
+#' @return A list with the weight path \code{wPath} (one column per penalty)
+#'   and the number of nonzero weights \code{num}.
 #' @export
+#' @examples
+#' set.seed(1)
+#' x <- rbind(matrix(rnorm(40), 20, 2), matrix(rnorm(40, 1), 20, 2))
+#' y <- rep(0:1, each = 20)
+#' s <- stat(x, y)
+#' para <- list(gamma = 10, iterMax = 50, epsCon = 1e-2, outerMax = 20)
+#' path <- roadCore(s$mud, 1, s$Sigma, logspace(-2, -1, 5), para)
+#' dim(path$wPath)
 roadCore <- function(A, b, Sigma, lamList, para) {
-  
-  iterMax = para$iterMax
-  epsCon = para$epsCon
-  K = para$K
-  gamma = para$gamma
-  p = para$p
-  
-  A1List = gamma*A
-  cons = A1List^2/gamma + diag(Sigma)
-  
-  ##   starting the algorithm
-  
-  wPath = matrix(0,nrow=p,ncol=K)
-  w0=matrix(0,nrow=p,ncol=1)
-  num = matrix(0,nrow=K,ncol=1)
-  pv = 1:p
-  
-  for (i in 1:K){
-    lambda=lamList[i]
-    wlast = w0
-    
-    iterInd = 1
-    for (j in 1:p){
-      uHat = A1List[j]*b - (Sigma[,j] + gamma*A[j]*A)%*%w0 + (Sigma[j,j]+gamma*A[j]^2)*w0[j]
-      w0[j] = sign(uHat)*max(0,(abs(uHat)-lambda))/cons[j]
-    }
-    error = sum(abs(w0-wlast))
-    while(error > epsCon){
-      iterInd = 1
-      S1 = which(w0!=0)
-      
-      while( error > epsCon && iterInd < iterMax){
-        ###  starting coordinate-wise descent
-        iterInd = iterInd + 1
-        wlast = w0
-        
-        for (j in pv[S1]){
-          uHat = A1List[j]*b-(Sigma[,j]+gamma*A[j]*A)%*%w0+(Sigma[j,j]+gamma*A[j]^2)*w0[j]
-          w0[j] = sign(uHat)*max(0,(abs(uHat)-lambda))/cons[j]
-        }
-        error = sum(abs(w0-wlast))
-      }
-      wlast = w0
-      for (j in 1:p){
-        uHat = A1List[j]*b - (Sigma[,j]+gamma*A[j]*A)%*%w0 + (Sigma[j,j]+gamma*A[j]^2)*w0[j]
-        w0[j] = sign(uHat)*max(0,(abs(uHat)-lambda))/cons[j]
-      }
-      error = sum(abs(w0-wlast))
-    }
-    if(iterInd == iterMax){
-      cat('Unable to converge...at step',i)
-    }
-    
-    wPath[,i] = w0
-    num[i] = length(which(w0!=0))
+  A <- as.numeric(A)
+  Sigma <- as.matrix(Sigma)
+  p <- length(A)
+  if (nrow(Sigma) != p || ncol(Sigma) != p) {
+    stop("Sigma must be a square matrix with one row per element of A")
   }
-  return(list(wPath,num))
+  gamma <- as.numeric(para$gamma)
+  iterMax <- as.integer(para$iterMax)
+  epsCon <- as.numeric(para$epsCon)
+  outerMax <- as.integer(if (is.null(para$outerMax)) 100 else para$outerMax)
+  K <- length(lamList)
+
+  A1 <- gamma * A
+  cons <- A1^2 / gamma + diag(Sigma)
+  cons[!is.finite(cons) | cons <= 0] <- 1
+
+  wPath <- matrix(0, nrow = p, ncol = K)
+  w0 <- numeric(p)
+  num <- integer(K)
+
+  coordinate_update <- function(w, j, lambda) {
+    row <- Sigma[, j] + gamma * A[j] * A
+    uHat <- A1[j] * b - sum(row * w) + cons[j] * w[j]
+    soft_threshold(uHat, lambda) / cons[j]
+  }
+
+  for (i in seq_len(K)) {
+    lambda <- lamList[i]
+
+    # One full sweep.
+    wlast <- w0
+    for (j in seq_len(p)) {
+      w0[j] <- coordinate_update(w0, j, lambda)
+    }
+    error <- sum(abs(w0 - wlast))
+
+    outer <- 0L
+    while (error > epsCon && outer < outerMax) {
+      outer <- outer + 1L
+      active <- which(w0 != 0)
+
+      # Refine on the active set.
+      inner <- 1L
+      while (error > epsCon && inner < iterMax && length(active) > 0) {
+        inner <- inner + 1L
+        wlast <- w0
+        for (j in active) {
+          w0[j] <- coordinate_update(w0, j, lambda)
+        }
+        error <- sum(abs(w0 - wlast))
+      }
+
+      # Full sweep to refresh the active set.
+      wlast <- w0
+      for (j in seq_len(p)) {
+        w0[j] <- coordinate_update(w0, j, lambda)
+      }
+      error <- sum(abs(w0 - wlast))
+    }
+    if (outer >= outerMax && error > epsCon) {
+      warning(sprintf("roadCore did not converge at penalty index %d", i))
+    }
+
+    wPath[, i] <- w0
+    num[i] <- sum(w0 != 0)
+  }
+
+  list(wPath = wPath, num = num)
 }

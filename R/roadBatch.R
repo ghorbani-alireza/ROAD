@@ -1,52 +1,44 @@
-#' Batch Execution of ROAD Algorithm
+#' Batch Execution of ROAD
 #'
-#' This function performs the full ROAD workflow, including training, cross-validation, and testing.
+#' Fit, cross-validate, and evaluate ROAD in one call.
 #'
-#' @param x A numeric matrix of training data (n x p).
-#' @param y A numeric vector of training labels (0/1 or 1/2).
-#' @param xtest A numeric matrix of test data (n x p).
-#' @param ytest A numeric vector of test labels (0/1 or 1/2).
-#' @param droad An integer indicating whether to use diagonal ROAD (default: 0).
-#' @param sroad An integer indicating whether to use screening ROAD (default: 0).
-#' @param para A list of parameters for the algorithm (optional).
-#' @return A list containing:
-#'   \item{trainError}{Training error rate.}
-#'   \item{testError}{Test error rate.}
-#'   \item{w}{Optimal weights.}
-#'   \item{wPath}{Solution paths for the weights.}
-#'   \item{lamList}{List of lambda values.}
-#'   \item{num}{Number of non-zero weights.}
-#'   \item{lamind}{Index of the optimal lambda.}
-#'   \item{cvError}{Cross-validation error rate for the optimal lambda.}
-#'   \item{allCvError}{Cross-validation error rates for all lambda values.}
-#'   \item{allTestError}{Test error rates for all lambda values.}
+#' @param x Numeric matrix of training predictors.
+#' @param y Binary training labels.
+#' @param xtest Numeric matrix of test predictors.
+#' @param ytest Binary test labels.
+#' @param droad Integer; \code{0} or \code{1}.
+#' @param sroad Integer; \code{0}, \code{1}, or \code{2}.
+#' @param para Optional parameter list passed to \code{road}.
+#' @return A list with training/test error rates, the selected weights, the
+#'   full penalty path, and cross-validation diagnostics.
 #' @export
-roadBatch <- function(x, y, xtest, ytest, droad = 0, sroad = 0, para = NULL) {
-  
-  fit = road(x,y,droad,sroad,para)
-  fitCV = roadCV(x,y,fit)
-  
-  traincl= roadPredict(x, fit, fitCV)
-  trainclass=traincl[1][[1]]
-  trainclassAll=traincl[2][[1]]
-  
-  obj<-c()
-  obj$trainError = mean(trainclass!=y)
-  
-  cl = roadPredict(xtest, fit, fitCV)
-  class=cl[1][[1]]
-  classAll=cl[2][[1]]
-  
-  obj$testError = mean(class!=ytest)
-  obj$w = fitCV$w
-  obj$wPath = fit$wPath
-  obj$lamList = fit$lamList
-  obj$num = fitCV$num
-  obj$lamind = fitCV$lamind
-  obj$cvError = fitCV$error[fitCV$lamind]
-  obj$allCvError =  fitCV$error
-  obj$allTestError =  colMeans(classAll!=rep(ytest,fit$para$K))
-  
-  return(obj)
-  
+#' @examples
+#' set.seed(1)
+#' sim <- simulate_road_data(p = 6, n = 25, s0 = 3, rho = 0.3, randSeed = 1)
+#' obj <- roadBatch(sim$x, sim$y, sim$xtest, sim$ytest,
+#'   para = list(K = 20, iterMax = 50))
+#' obj$testError
+roadBatch <- function(x, y, xtest, ytest, droad = 0, sroad = 0,
+                      para = NULL) {
+  fit <- road(x, y, droad, sroad, para)
+  fitCV <- roadCV(x, y, fit)
+  trainPred <- roadPredict(x, fit, fitCV)
+  testPred <- roadPredict(xtest, fit, fitCV)
+  labels <- fit$labels
+  yTrain <- decode_class(as.logical(as.vector(y) == labels[1]), labels)
+  yTest <- decode_class(as.logical(as.vector(ytest) == labels[1]), labels)
+  list(
+    trainError = mean(trainPred$class != yTrain),
+    testError = mean(testPred$class != yTest),
+    w = fitCV$w,
+    wPath = fit$wPath,
+    lamList = fit$lamList,
+    num = fitCV$num,
+    lamind = fitCV$lamind,
+    cvError = fitCV$error[fitCV$lamind],
+    allCvError = fitCV$error,
+    allTestError = colMeans(
+      apply(testPred$classAll, 2, function(col) col != yTest)
+    )
+  )
 }
